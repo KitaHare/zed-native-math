@@ -482,6 +482,40 @@ class BuildHelperTests(unittest.TestCase):
             builder.prepare_conpty(self.source, release=True)
             download.assert_called_once()
 
+    def test_modern_conpty_hosts_survive_windows_packaging(self):
+        import io
+        import zipfile
+
+        url = "https://github.com/microsoft/terminal/releases/download/v1.25.3131.0/ConPTY.nupkg"
+        binary = self.windows_package_inputs(release=True)
+        (binary.parent / "conpty.dll").unlink()
+        (binary.parent / "OpenConsole.exe").unlink()
+        build_rs = self.source / "crates/zed/build.rs"
+        build_rs.parent.mkdir(parents=True)
+        build_rs.write_text(f'const CONPTY_URL: &str = "{url}";\n', encoding="utf-8")
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as bundle:
+            bundle.writestr("runtimes/win-x64/native/conpty.dll", b"dll")
+            bundle.writestr("build/native/runtimes/x64/OpenConsole.exe", b"x64")
+            bundle.writestr("build/native/runtimes/arm64/OpenConsole.exe", b"arm64")
+
+        with mock.patch.object(builder.sys, "platform", "win32"), \
+             mock.patch.object(builder, "open_url", return_value=io.BytesIO(payload.getvalue())) as download:
+            target = builder.prepare_conpty(self.source, release=True)
+            (target / "OpenConsole.exe").unlink()
+            builder.prepare_conpty(self.source, release=True)
+            download.assert_called_once_with(url, timeout=90)
+            destination = self.base / "modern"
+            builder.package_windows_application(self.source, destination, release=True)
+            archive = self.base / "modern.zip"
+            builder.archive_windows_package(destination, archive)
+
+        with zipfile.ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("conpty.dll"), b"dll")
+            self.assertEqual(bundle.read("OpenConsole.exe"), b"x64")
+            self.assertEqual(bundle.read("x64/OpenConsole.exe"), b"x64")
+            self.assertEqual(bundle.read("arm64/OpenConsole.exe"), b"arm64")
+
     def test_macos_release_build_includes_cli_and_runtime_shaders(self):
         with mock.patch.object(builder.sys, "platform", "darwin"):
             command = builder.cargo_command("build", release=True)

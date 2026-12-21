@@ -213,35 +213,51 @@ def prepare_conpty(source, release=False):
     target_dir = binary.parent
     conpty_target = target_dir / "conpty.dll"
     console_target = target_dir / "OpenConsole.exe"
-    if conpty_target.is_file() and console_target.is_file():
-        return target_dir
     build_rs = source / "crates/zed/build.rs"
     if not build_rs.is_file():
         raise BuildError("Cannot locate crates/zed/build.rs to read the official ConPTY URL")
     match = re.search(
-        r'let\s+conpty_url\s*=\s*"(https://github\.com/microsoft/terminal/releases/download/[^"]+\.nupkg)"',
+        r'(?m)^\s*(let\s+conpty_url|const\s+CONPTY_URL\s*:\s*&str)\s*=\s*"(https://github\.com/microsoft/terminal/releases/download/[^"]+\.nupkg)"',
         build_rs.read_text(encoding="utf-8"),
     )
     if not match:
         raise BuildError("Cannot read the official ConPTY URL from crates/zed/build.rs")
-    url = match.group(1)
+    modern_layout = match.group(1).startswith("const")
+    url = match.group(2)
+    runtimes = {
+        "runtimes/win-x64/native/conpty.dll": conpty_target,
+        "build/native/runtimes/x64/OpenConsole.exe": console_target,
+    }
+    if modern_layout:
+        x64_host = target_dir / "x64/OpenConsole.exe"
+        arm64_host = target_dir / "arm64/OpenConsole.exe"
+        runtimes.update({
+            "build/native/runtimes/x64/OpenConsole.exe": x64_host,
+            "build/native/runtimes/arm64/OpenConsole.exe": arm64_host,
+        })
+        if all(path.is_file() for path in runtimes.values()):
+            # Keep the flat name for the existing community updater contract.
+            if not console_target.is_file():
+                shutil.copy2(x64_host, console_target)
+            return target_dir
+    elif all(path.is_file() for path in runtimes.values()):
+        return target_dir
     target_dir.mkdir(parents=True, exist_ok=True)
     archive = target_dir / f"conpty-{os.getpid()}.nupkg"
     try:
         with open_url(url, timeout=90) as response, archive.open("wb") as output:
             shutil.copyfileobj(response, output)
         with zipfile.ZipFile(archive) as bundle:
-            members = {
-                "runtimes/win-x64/native/conpty.dll": conpty_target,
-                "build/native/runtimes/x64/OpenConsole.exe": console_target,
-            }
-            for member_name, destination in members.items():
+            for member_name, destination in runtimes.items():
                 try:
                     info = bundle.getinfo(member_name)
                 except KeyError as error:
                     raise BuildError(f"Official ConPTY archive is missing {member_name}") from error
+                destination.parent.mkdir(parents=True, exist_ok=True)
                 with bundle.open(info) as src, destination.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
+            if modern_layout:
+                shutil.copy2(x64_host, console_target)
     finally:
         if archive.exists():
             archive.unlink()
@@ -324,6 +340,11 @@ def package_windows_application(source, destination, release=False):
         source / "LICENSE-GPL": Path("licenses/ZED-LICENSE-GPL"),
         source / "LICENSE-APACHE": Path("licenses/ZED-LICENSE-APACHE"),
     }
+    # Preserve upstream architecture-specific hosts alongside the legacy flat host.
+    if any((binary.parent / arch).is_dir() for arch in ("x64", "arm64")):
+        for arch in ("x64", "arm64"):
+            relative = Path(arch) / "OpenConsole.exe"
+            files[binary.parent / relative] = relative
     missing = [str(path) for path in files if not path.is_file()]
     if missing:
         raise BuildError("Windows package inputs are missing; run build first. "
