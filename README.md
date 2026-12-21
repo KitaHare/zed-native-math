@@ -79,7 +79,7 @@ ln -sf "/Applications/Zed Native Math (Community).app/Contents/MacOS/cli" /usr/l
 
 ## 本地从源码构建（可选 / 开发者）
 
-如果你需要调试补丁或在本地自行编译（以当前基线 `v1.30.2` 为例）：
+如果你需要调试补丁或在本地自行编译（以当前基线 `v1.33.0` 为例）：
 
 ### Windows x64
 
@@ -87,8 +87,8 @@ ln -sf "/Applications/Zed Native Math (Community).app/Contents/MacOS/cli" /usr/l
 
 ```powershell
 rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal
-git clone --depth 1 --branch v1.30.2 --single-branch https://github.com/zed-industries/zed.git .work/zed-upstream
-python build.py prepare --platform win32 --source .work/zed-upstream --tag v1.30.2 --output-dir .work/prepared
+git clone --depth 1 --branch v1.33.0 --single-branch https://github.com/zed-industries/zed.git .work/zed-upstream
+python build.py prepare --platform win32 --source .work/zed-upstream --tag v1.33.0 --output-dir .work/prepared
 .\build-windows.ps1 test -Source .work/zed-upstream -Manifest .work/prepared/manifest.json
 .\build-windows.ps1 build -Source .work/zed-upstream -Manifest .work/prepared/manifest.json -Release
 .\build-windows.ps1 package -Source .work/zed-upstream -Manifest .work/prepared/manifest.json -Destination dist/package -Release
@@ -100,8 +100,8 @@ python build.py prepare --platform win32 --source .work/zed-upstream --tag v1.30
 
 ```bash
 rustup toolchain install 1.98.1-aarch64-apple-darwin --profile minimal
-git clone --depth 1 --branch v1.30.2 --single-branch https://github.com/zed-industries/zed.git .work/zed-upstream
-python3 build.py prepare --platform win32 --source .work/zed-upstream --tag v1.30.2 --output-dir .work/prepared
+git clone --depth 1 --branch v1.33.0 --single-branch https://github.com/zed-industries/zed.git .work/zed-upstream
+python3 build.py prepare --platform win32 --source .work/zed-upstream --tag v1.33.0 --output-dir .work/prepared
 python3 build.py test --source .work/zed-upstream --manifest .work/prepared/manifest.json
 python3 build.py build --source .work/zed-upstream --manifest .work/prepared/manifest.json --release
 python3 build.py package --source .work/zed-upstream --manifest .work/prepared/manifest.json \

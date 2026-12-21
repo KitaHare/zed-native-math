@@ -546,11 +546,13 @@ class BuildHelperTests(unittest.TestCase):
         plan = importlib.util.module_from_spec(plan_spec)
         plan_spec.loader.exec_module(plan)
         output_file = self.base / "github_output.txt"
-        existing = {"zed-native-math-v1.30.2-windows-x64.zip"}
+        seed = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))["windows_update"]["seed"]
+        tag = seed["tag"]
+        existing = {f"zed-native-math-{tag}-windows-x64.zip"}
 
         fake_check = subprocess.CompletedProcess(
             ["build.py"], 0,
-            json.dumps({"tag": "v1.30.2", "commit": "abc123", "rust_toolchain": "1.98.1", "exact_seed": True}) + "\n",
+            json.dumps({"tag": tag, "commit": "abc123", "rust_toolchain": seed["rust_toolchain"], "exact_seed": True}) + "\n",
             "",
         )
         with mock.patch.object(plan, "existing_release_assets", return_value=existing), \
@@ -567,11 +569,11 @@ class BuildHelperTests(unittest.TestCase):
         self.assertEqual(outputs["should_build"], "true")
         self.assertEqual(outputs["should_build_windows"], "false")
         self.assertEqual(outputs["should_build_macos"], "true")
-        self.assertEqual(outputs["macos_asset_name"], "zed-native-math-v1.30.2-macos-arm64.zip")
+        self.assertEqual(outputs["macos_asset_name"], f"zed-native-math-{tag}-macos-arm64.zip")
 
         # When both platform assets exist, skip without cloning upstream.
         output_both = self.base / "github_output_both.txt"
-        both = existing | {"zed-native-math-v1.30.2-macos-arm64.zip"}
+        both = existing | {f"zed-native-math-{tag}-macos-arm64.zip"}
         with mock.patch.object(plan, "existing_release_assets", return_value=both), \
              mock.patch.object(plan.subprocess, "run") as mock_sub, \
              mock.patch.object(plan.sys, "argv", [
