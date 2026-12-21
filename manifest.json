@@ -58,10 +58,10 @@
       "native_application_build_status": "ci-release-pipeline"
     },
     "seed": {
-      "tag": "v1.30.2",
-      "commit": "610ea4b8de1c6e887f03563f067278002f41256e",
-      "rust_toolchain": "1.98.1",
-      "patch": "patches/zed-v1.30.2-native-math.patch"
+      "tag": "v1.33.0",
+      "commit": "3b41dc26161f439597e42a189131869c46775d8c",
+      "rust_toolchain": "1.100.0",
+      "patch": "patches/zed-v1.33.0-native-math.patch"
     }
   },
   "rust_toolchain": "1.98.1"
